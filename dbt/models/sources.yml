@@ -1,0 +1,95 @@
+version: 2
+
+sources:
+  - name: raw
+    database: "{{ env_var('GCP_PROJECT', 'my-ecomm-project') }}"
+    schema: raw
+    tables:
+      - name: orders
+        description: "Raw orders from Kafka → GCS → BigQuery"
+        freshness:
+          warn_after: {count: 25, period: hour}
+          error_after: {count: 49, period: hour}
+        loaded_at_field: created_at
+        columns:
+          - name: order_id
+            tests: [unique, not_null]
+          - name: total_amount
+            tests:
+              - not_null
+              - dbt_expectations.expect_column_values_to_be_between:
+                  min_value: 0
+                  max_value: 100000
+          - name: status
+            tests:
+              - accepted_values:
+                  values: [PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+
+      - name: payments
+        description: "Raw payments"
+        freshness:
+          warn_after: {count: 25, period: hour}
+        loaded_at_field: processed_at
+        columns:
+          - name: payment_id
+            tests: [unique, not_null]
+          - name: order_id
+            tests: [not_null]
+          - name: status
+            tests:
+              - accepted_values:
+                  values: [INITIATED, PROCESSING, COMPLETED, FAILED, REFUNDED]
+
+      - name: user_events
+        description: "Raw clickstream events"
+        freshness:
+          warn_after: {count: 4, period: hour}
+        loaded_at_field: timestamp
+
+models:
+  - name: stg_orders
+    description: "Cleaned, typed orders — one row per order"
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: total_amount
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100000
+      - name: status
+        tests:
+          - accepted_values:
+              values: [PENDING, CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED]
+      - name: currency
+        tests:
+          - accepted_values:
+              values: [USD, GBP, EUR, CAD, AUD, NGN, INR, BRL, JPY]
+
+  - name: stg_payments
+    description: "Cleaned payments"
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+
+  - name: fct_daily_revenue
+    description: "Daily revenue fact — primary BI source"
+    columns:
+      - name: gross_revenue
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 10000000
+      - name: payment_failure_rate_pct
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100

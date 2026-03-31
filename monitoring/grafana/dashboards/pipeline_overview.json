@@ -1,0 +1,144 @@
+{
+  "title": "E-Commerce Pipeline — Live",
+  "uid":   "ecomm-pipeline-overview",
+  "tags":  ["ecommerce", "kafka", "data-engineering"],
+  "refresh": "30s",
+  "time": {"from": "now-3h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "title": "Orders / Minute",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "stream_orders_per_minute",
+        "legendFormat": "orders/min"
+      }],
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineWidth": 2, "fillOpacity": 10}
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Revenue (USD) — Current Hour",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "stream_revenue_current_hour_usd"
+      }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {"mode": "thresholds"},
+          "thresholds": {
+            "steps": [
+              {"value": 0,     "color": "green"},
+              {"value": 10000, "color": "yellow"},
+              {"value": 50000, "color": "red"}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Payment Failure Rate",
+      "type": "gauge",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "rate(stream_payment_failures_total[5m]) / rate(stream_orders_processed_total[5m]) * 100"
+      }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "steps": [
+              {"value": 0,  "color": "green"},
+              {"value": 5,  "color": "yellow"},
+              {"value": 10, "color": "red"}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Kafka Messages Produced / sec",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "rate(kafka_messages_produced_total{topic='orders'}[1m])",
+          "legendFormat": "orders"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "rate(kafka_messages_produced_total{topic='payments'}[1m])",
+          "legendFormat": "payments"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "rate(kafka_messages_produced_total{topic='user-events'}[1m])",
+          "legendFormat": "user-events"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "P99 Processing Lag (seconds)",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "histogram_quantile(0.99, rate(stream_processing_lag_seconds_bucket[5m]))",
+        "legendFormat": "p99 lag"
+      }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "steps": [
+              {"value": 0,  "color": "green"},
+              {"value": 10, "color": "yellow"},
+              {"value": 30, "color": "red"}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Kafka Produce Errors",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 16, "w": 12, "h": 6},
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "rate(kafka_produce_errors_total[5m])",
+        "legendFormat": "errors/s — {{topic}}"
+      }],
+      "fieldConfig": {"defaults": {"unit": "reqps", "color": {"fixedColor": "red", "mode": "fixed"}}}
+    },
+    {
+      "id": 7,
+      "title": "Component Health",
+      "type": "table",
+      "gridPos": {"x": 12, "y": 16, "w": 12, "h": 6},
+      "targets": [{
+        "datasource": "Prometheus",
+        "expr": "up",
+        "instant": true,
+        "legendFormat": "{{job}}"
+      }],
+      "transformations": [{"id": "labelsToFields", "options": {}}]
+    }
+  ]
+}

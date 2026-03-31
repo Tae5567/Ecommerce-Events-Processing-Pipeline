@@ -1,0 +1,43 @@
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: production
+    project:     ecommerce-pipeline
+
+rule_files:
+  - "alerts.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: kafka_producer
+    static_configs:
+      - targets: ["stream-processor:8000"]
+    metrics_path: /metrics
+
+  - job_name: stream_processor
+    static_configs:
+      - targets: ["stream-processor:8001"]
+
+  - job_name: kafka
+    static_configs:
+      - targets: ["kafka:9101"]
+    metrics_path: /metrics
+
+  - job_name: pushgateway
+    honor_labels: true
+    static_configs:
+      - targets: ["pushgateway:9091"]
+
+  - job_name: airflow
+    static_configs:
+      - targets: ["airflow-webserver:8080"]
+    metrics_path: /metrics

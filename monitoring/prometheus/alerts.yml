@@ -1,0 +1,102 @@
+groups:
+  - name: pipeline_health
+    interval: 30s
+    rules:
+
+      # ── Kafka ─────────────────────────────────────────────────────────────
+      - alert: KafkaProducerDown
+        expr: up{job="kafka_producer"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team:     data-engineering
+        annotations:
+          summary:     "Kafka producer is down"
+          description: "No metrics from kafka_producer for >2 minutes."
+
+      - alert: HighProduceErrorRate
+        expr: |
+          rate(kafka_produce_errors_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Kafka produce error rate ({{ $value | humanizePercentage }})"
+
+      - alert: KafkaBrokerUnreachable
+        expr: up{job="kafka"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kafka broker is down"
+
+      # ── Stream Processing ─────────────────────────────────────────────────
+      - alert: StreamProcessorDown
+        expr: up{job="stream_processor"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Stream processor is down"
+
+      - alert: HighProcessingLag
+        expr: |
+          histogram_quantile(0.99, rate(stream_processing_lag_seconds_bucket[5m])) > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P99 stream lag >30s"
+
+      - alert: OrdersPerMinuteDropped
+        expr: |
+          stream_orders_per_minute < 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Less than 1 order/minute — possible upstream issue"
+
+      # ── Payment Failures ──────────────────────────────────────────────────
+      - alert: HighPaymentFailureRate
+        expr: |
+          rate(stream_payment_failures_total[10m]) /
+          rate(stream_orders_processed_total[10m]) > 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Payment failure rate >10%"
+
+      # ── Airflow ───────────────────────────────────────────────────────────
+      - alert: AirflowDAGFailed
+        expr: |
+          airflow_dag_run_duration_success{dag_id="ecommerce_daily_etl"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Airflow DAG ecommerce_daily_etl failed"
+
+  - name: data_quality
+    rules:
+      - alert: DataFreshnessViolation
+        expr: |
+          time() - kafka_messages_produced_total_created > 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No new messages produced in >1 hour"
+
+      - alert: RevenueAnomalyDetected
+        expr: |
+          abs(stream_revenue_current_hour_usd -
+              avg_over_time(stream_revenue_current_hour_usd[7d])) >
+              (2 * stddev_over_time(stream_revenue_current_hour_usd[7d]))
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Revenue anomaly detected (>2σ from 7-day avg)"

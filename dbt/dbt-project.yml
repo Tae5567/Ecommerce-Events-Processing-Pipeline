@@ -1,0 +1,34 @@
+name: ecommerce_pipeline
+version: '1.0.0'
+config-version: 2
+
+profile: ecommerce
+
+model-paths:  ["models"]
+test-paths:   ["tests"]
+macro-paths:  ["macros"]
+target-path:  "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  ecommerce_pipeline:
+    staging:
+      +materialized: incremental
+      +schema: staging
+      +tags: ["staging"]
+    intermediate:
+      +materialized: incremental
+      +schema: intermediate
+      +tags: ["intermediate"]
+    marts:
+      +schema: marts
+      +tags: ["mart"]
+
+vars:
+  execution_date: "{{ run_started_at.strftime('%Y-%m-%d') }}"
+
+packages:
+  - package: dbt-labs/dbt_utils
+    version: [">=1.0.0", "<2.0.0"]
+  - package: calogica/dbt_expectations
+    version: [">=0.9.0", "<1.0.0"]
